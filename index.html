@@ -348,7 +348,7 @@ const CONFIG = {
   csvPath: "../data/stores.csv",
   // 社内向けに表示する項目："course"（配送コース）、"rep"（担当者）。
   // 一覧・詳細に表示されて絞り込みでき、stores.csv にも書き出します。一般公開するときは [] にしてください。
-  internalFields: ["course"],
+  internalFields: ["course", "rep"],
   // 使用商品（社内向け）：売上明細から、直近◯ヶ月に出荷した商品を店舗ごとに表示します。0 で非表示。
   productMonths: 3,
   productsPath: "../data/products.csv",
@@ -1256,7 +1256,7 @@ async function importFile(file) {
 
 /* 得意先マスタの取り込み結果：今サーバーにあるデータ（before）と、取り込んだデータ（after）の違い。
    取り込み済みの店も毎回マスタの最新内容で読み直すので、ここで「何が変わったか」を見せる */
-const DIFF_FIELDS = [["name", "店名"], ["tel", "電話"], ["type", "業態"], ["area", "エリア"], ["course", "配送コース"]];
+const DIFF_FIELDS = [["name", "店名"], ["tel", "電話"], ["type", "業態"], ["area", "エリア"], ["course", "配送コース"], ["rep", "担当者"]];
 function diffStores(before, after) {
   const prev = new Map(before.map((p) => [p.code, p]));
   const d = { added: [], closedNow: [], reopened: [], moved: [], changed: [], removed: [], same: 0 };
@@ -1267,7 +1267,8 @@ function diffStores(before, after) {
     if (isClosed(s) && !isClosed(p)) { d.closedNow.push(s); touched = true; }
     if (!isClosed(s) && isClosed(p)) { d.reopened.push(s); touched = true; }
     if ((p.address || "") !== (s.address || "")) { d.moved.push({ s, from: p.address }); touched = true; }
-    const what = DIFF_FIELDS.filter(([k]) => (p[k] || "") !== (s[k] || "")).map(([, label]) => label);
+    // 担当者は前が空欄なら変更に数えない（担当者の列を入れて最初に取り込んだとき、全店が「変わった」にならないように）
+    const what = DIFF_FIELDS.filter(([k]) => (p[k] || "") !== (s[k] || "") && !(k === "rep" && !p.rep)).map(([, label]) => label);
     if (what.length) { d.changed.push({ s, what }); touched = true; }
     if (!touched) d.same++;
   }
@@ -1470,12 +1471,13 @@ function openPlaceForm(s) {
   const fromMaster = s && !isManual(s);   // 得意先マスタから取り込んだ店
   const types = [...new Set([...PLACE_TYPES, ...allStores().map((x) => x.type).filter(Boolean)])];
   const courses = [...new Set(allStores().map((x) => x.course).filter(Boolean))].sort();
+  const reps = [...new Set(allStores().map((x) => x.rep).filter(Boolean))].sort();
   const v = (k) => esc(s?.[k] || "");
   const manualCode = s && isManual(s) && !/^M[0-9A-Z]+$/.test(s.code) ? s.code : "";   // 自動採番（M…）は空欄で見せる
   $("detailview").innerHTML = `
     <div class="dhead"><button class="iconbtn" id="pfBack" type="button" aria-label="やめる">${icon("back")}</button><b>${s ? "登録内容を編集" : "地点を追加"}</b></div>
     <form class="pform" id="pform" novalidate>
-      ${fromMaster ? `<p class="pnote">得意先マスタから取り込んだ店です。<b>店名・住所・電話番号・種類・配送コース</b>は、次に得意先マスタを取り込むとマスタの内容に戻ります（基幹システム側も直してください）。営業時間・定休日・おすすめ・URL・お知らせ・ピンの位置は残ります。</p>` : ""}
+      ${fromMaster ? `<p class="pnote">得意先マスタから取り込んだ店です。<b>店名・住所・電話番号・種類・配送コース・担当者</b>は、次に得意先マスタを取り込むとマスタの内容に戻ります（基幹システム側も直してください）。営業時間・定休日・おすすめ・URL・お知らせ・ピンの位置は残ります。</p>` : ""}
       <label><span>名前<span class="req">必須</span></span><input id="pf-name" value="${v("name")}" placeholder="例：本社、第二工場、らーめん○○" required></label>
       <label>種類<select id="pf-type">${types.map((t) => `<option${(s ? s.type === t : t === PLACE_TYPES[0]) ? " selected" : ""}>${esc(t)}</option>`).join("")}</select></label>
       <label>得意先コード${fromMaster ? `<input value="${v("code")}" disabled>`
@@ -1485,6 +1487,7 @@ function openPlaceForm(s) {
       <p class="hint" id="pf-poshint">地図のピンをドラッグして位置を決めてください（住所がなくても登録できます）</p>
       <label>電話番号<input id="pf-tel" value="${v("tel")}" inputmode="tel"></label>
       <label>配送コース<input id="pf-course" value="${v("course")}" list="pf-courses" placeholder="一覧から選ぶか入力"><datalist id="pf-courses">${courses.map((c) => `<option value="${esc(c)}">`).join("")}</datalist></label>
+      <label>担当者<input id="pf-rep" value="${v("rep")}" list="pf-reps" placeholder="一覧から選ぶか入力"><datalist id="pf-reps">${reps.map((c) => `<option value="${esc(c)}">`).join("")}</datalist></label>
       <label>営業時間<input id="pf-hours" value="${v("hours")}"></label>
       <label>定休日<input id="pf-holiday" value="${v("holiday")}"></label>
       <label>おすすめ<input id="pf-recommend" value="${v("recommend")}"></label>
@@ -1537,7 +1540,7 @@ function openPlaceForm(s) {
     rec.geo = pinMoved ? GEO_MANUAL : addressChanged ? "" : (rec.geo || "");
     Object.assign(rec, { code, name, type: $("pf-type").value, address, geoAddress: geoKey(address),
       area: addressChanged ? (prefOf(address) || rec.area || "") : rec.area,
-      tel: toHalf($("pf-tel").value), course: clean($("pf-course").value),
+      tel: toHalf($("pf-tel").value), course: clean($("pf-course").value), rep: clean($("pf-rep").value),
       hours: clean($("pf-hours").value), holiday: clean($("pf-holiday").value), recommend: clean($("pf-recommend").value),
       url: safeUrl(clean($("pf-url").value)), note: clean($("pf-note").value),
       pos: [+ll.lat.toFixed(6), +ll.lng.toFixed(6)] });
