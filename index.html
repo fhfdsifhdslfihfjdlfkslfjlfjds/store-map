@@ -756,7 +756,7 @@ const isManual = (s) => s.source === MANUAL;
 // 管理者が「要確認の対象外」にした店（得意先の本部など、出荷が無くても問題ない店）。「出荷確認」列に「不要」と保存する
 const NO_CHECK = "不要";
 // 管理者が削除した得意先マスタの店。データには「削除」列に「削除」として残し、得意先マスタを取り込み直しても出てこないようにする。
-// 地図・一覧には出さず、管理者だけ「削除した店舗」の絞り込みで見て元に戻せる
+// 地図・一覧には出さない（戻すときはスプレッドシートの「削除」列を空にする）
 const DELETED = "削除";
 const isDeleted = (s) => s.deleted === DELETED;
 const liveStores = () => state.stores.filter((s) => !isDeleted(s));
@@ -1046,13 +1046,11 @@ function renderChips() {
   const sel = (id, label, values) => `<select class="chip" id="${id}" aria-label="${label}"><option value="">${label}</option>${values.map((v) => `<option>${esc(v)}</option>`).join("")}</select>`;
   const uniq = (k) => [...new Set(live.map((s) => s[k]).filter(Boolean))].sort();
   const nStale = live.filter(isStale).length, nClosed = live.filter(isClosed).length;
-  const nDeleted = isAdmin ? state.stores.filter(isDeleted).length : 0;   // 削除した店舗はメンバーには見せない
-  if (state.view === "deleted" && !isAdmin) state.view = "active";
+  if (state.view === "deleted") state.view = "active";   // 削除した店舗の絞り込みは出さない（地図・一覧からは消えたまま）
   const viewChip = (v, label, n, cls) => `<button type="button" class="chip ${cls}" data-view="${v}" aria-pressed="${state.view === v}">${label} ${n}</button>`;
   $("chips").innerHTML =
     (nStale || state.view === "stale" ? viewChip("stale", `${icon("info")}要確認（${CONFIG.staleMonths}ヶ月以上出荷なし）`, nStale, "warn") : "") +
     (nClosed || state.view === "closed" ? viewChip("closed", "終了店舗", nClosed, "gray") : "") +
-    (nDeleted || (isAdmin && state.view === "deleted") ? viewChip("deleted", "削除した店舗", nDeleted, "gray") : "") +
     types.map((t) => `<button type="button" class="chip" data-type="${esc(t)}" aria-pressed="${state.type === t}" style="--c:${colorOf(t)}"><span class="dot" style="background:${colorOf(t)}"></span>${esc(t)}</button>`).join("") +
     (CONFIG.productMonths && state.products.size
       ? `<select class="chip" id="f-product" aria-label="商品で絞り込み" aria-pressed="${!!state.product}"><option value="">商品</option>${
@@ -1399,7 +1397,7 @@ function adminBox(s) {
   }
   return `<div class="adminbox"><div class="cap2">管理者メニュー</div>
     <div class="row2"><button type="button" class="btn ghost" id="editPlace">登録内容を編集</button><button type="button" class="btn ghost" id="deleteShop">削除</button></div>
-    <div id="deleteShopConfirm" hidden>「${esc(s.name)}」を地図から削除します。得意先マスタを取り込み直しても出てきません（「削除した店舗」から元に戻せます）。
+    <div id="deleteShopConfirm" hidden>「${esc(s.name)}」を地図から削除します。得意先マスタを取り込み直しても出てきません。
       <div class="row2" style="margin-top:8px"><button type="button" class="btn danger" id="deleteShopYes">削除する</button><button type="button" class="btn ghost" id="deleteShopNo">やめる</button></div></div>
     ${isClosed(s)
       ? `<div>終了店舗として登録されています。取引を再開したら元に戻せます。</div>
