@@ -616,10 +616,17 @@ const geoKey = (addr) => addr.replace(/\s/g, "")
 const CORP = /株式会社|有限会社|合同会社|合資会社|合名会社|法人|協同組合|組合|[\(（](株|有|合|特|社|財|医|学|福|宗|NPO)[\)）]/;
 // 略称・得意先名に「※終了」「※終」が付いた得意先は、終了店舗として取り込む（終了日はマスタに無いので空欄）
 const MASTER_CLOSED = /※終/;
-function fromMaster(o) {
-  if (/^1/.test(o["削除区分"] || "")) return null;
+// 地図に載せない得意先の理由（載せるなら ""）。取り込み結果に「取り込まなかった得意先」として一覧する
+function masterSkipReason(o) {
+  if (/^1/.test(o["削除区分"] || "")) return "得意先マスタで削除済み";
   const type = clean(o["得意先分類2名"]);
-  if (CONFIG.excludeTypes.includes(type)) return null;
+  if (CONFIG.excludeTypes.includes(type)) return type ? `地図に載せない分類（${type}）` : "得意先分類2（業態）が空欄";
+  if (!clean(o["得意先名1"]).replace(/※終.*$/, "").trim()) return "得意先名が空欄";
+  return "";
+}
+function fromMaster(o) {
+  if (masterSkipReason(o)) return null;
+  const type = clean(o["得意先分類2名"]);
   const closed = MASTER_CLOSED.test(o["得意先略称"] + o["得意先名1"] + o["得意先名2"]);
   const n1 = clean(o["得意先名1"]).replace(/※終.*$/, "").trim(), n2 = clean(o["得意先名2"]).replace(/※終.*$/, "").trim();
   const name = CORP.test(n1) && n2 ? n2 : n1;
@@ -1240,13 +1247,17 @@ async function importFile(file) {
     const nDeleted = stores.filter((s) => isDeleted(s) && !isManual(s)).length;
     const nClosed = stores.filter((s) => isClosed(s) && !isDeleted(s)).length;
     const imported = stores.length - manual.length;
-    const skipped = isMaster ? objs.filter((o) => o["得意先名1"]).length - imported : 0;
+    // 取り込まなかった得意先（理由つき）と、地図で削除したので出さない店。取り込み直しても地図に出ない店はここで分かる
+    const skippedRows = isMaster ? objs.filter((o) => o["得意先"] && masterSkipReason(o))
+      .map((o) => ({ code: o["得意先"], name: clean(o["得意先名1"]) || clean(o["得意先略称"]) || "（名前なし）", why: masterSkipReason(o) })) : [];
+    const deletedRows = stores.filter((s) => isDeleted(s) && !isManual(s)).map((s) => ({ code: s.code, name: s.name, why: "地図で削除した店舗" }));
+    const notShown = [...deletedRows, ...skippedRows];
     msg.innerHTML = `「${esc(file.name)}」から 取引中 <b>${imported - nClosed - nDeleted} 店舗</b>・終了 <b>${nClosed} 店舗</b>を取り込みました（この画面だけの確認表示です）。` +
-      (nDeleted ? `<br>地図で削除した店舗 ${nDeleted} 件は、削除したままにしました。` : "") +
       (manual.length ? `<br>地図で手動登録した地点 ${manual.length} 件はそのまま残しました。` : "") +
-      (skipped ? `<br>本部・催事など地図に載せない ${skipped} 件は除外しました。` : "") +
       (failed.length ? `<br><span class="err">位置が分からなかった店舗：${failed.map((s) => esc(s.name)).join("、")}。保存したデータの緯度・経度を直接入力してください。</span>` : "") +
-      diffHtml(diff);
+      diffHtml(diff) +
+      (notShown.length ? `<details class="diff skipped"${notShown.length <= 30 ? " open" : ""}><summary>取り込まなかった得意先（地図に出ません） <b>${notShown.length}</b> 件</summary><ul>` +
+        notShown.map((x) => `<li>${esc(x.name)}<span class="dmeta">${esc(x.code)}／${esc(x.why)}</span></li>`).join("") + `</ul></details>` : "");
   } catch (e) {
     prog.hidden = true;
     msg.innerHTML = `<span class="err">読み込めませんでした。${esc(e.message)}</span>`;
