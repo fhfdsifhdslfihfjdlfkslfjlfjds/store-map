@@ -67,7 +67,8 @@ select.chip { max-width: 190px; text-overflow: ellipsis; overflow: hidden; }
 .chip[aria-pressed="true"]:hover { filter: brightness(.95); }
 .chip[aria-pressed="true"] .dot { display: none; }
 button.chip[aria-pressed="true"]::before { content: "✓"; font-weight: 700; }
-select.chip[aria-pressed="true"] { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='%23ffffff'%3E%3Cpath d='M7 10l5 5 5-5z'/%3E%3C/svg%3E"); }
+select.chip[aria-pressed="true"] { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='%23ffffff'%3E%3Cpath d='M7 10l5 5 5-5z'/%3E%3C/svg%3E");
+  background-repeat: no-repeat; background-position: right 6px center; background-size: 20px; }   /* 上の background で位置・繰り返しが消えるので付け直す */
 select.chip option { background: #fff; color: var(--ink); }
 .filterbar { display: flex; align-items: center; gap: 8px; padding: 8px 24px; background: var(--blue-soft); border-bottom: 1px solid var(--line); font-size: 13px; color: #174ea6; }
 .filterbar span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
