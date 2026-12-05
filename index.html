@@ -1063,10 +1063,13 @@ function renderChips() {
   const types = [...new Set(live.map((s) => s.type).filter(Boolean))];
   const areaCount = {}; live.forEach((s) => s.area && (areaCount[s.area] = (areaCount[s.area] || 0) + 1));
   const areas = Object.keys(areaCount).sort((a, b) => areaCount[b] - areaCount[a]);
-  // 選べる項目と店舗数（取引中の店で数える）
-  const counts = (k) => { const c = {}; live.filter((s) => !isClosed(s)).forEach((s) => s[k] && (c[s[k]] = (c[s[k]] || 0) + 1)); return c; };
-  const byName = (k) => { const c = counts(k); return [...new Set(live.map((s) => s[k]).filter(Boolean))].sort().map((v) => [v, c[v] || 0]); };
-  multiOpts.area = areas.map((a) => [a, counts("area")[a] || 0]);
+  // 選べる項目と店舗数。今見ている店（取引中／要確認／終了店舗）で数え、0店の項目は出さない
+  // （終了した店にしか無い配送コース・担当者などが選択肢に残らないように。選んだままの項目は openMulti で残す）
+  const base = live.filter((s) => state.view === "closed" ? isClosed(s) : state.view === "stale" ? isStale(s) : !isClosed(s));
+  const counts = (k) => { const c = {}; base.forEach((s) => s[k] && (c[s[k]] = (c[s[k]] || 0) + 1)); return c; };
+  const byName = (k) => Object.entries(counts(k)).sort((a, b) => a[0].localeCompare(b[0], "ja"));
+  const ac = counts("area");
+  multiOpts.area = areas.filter((a) => ac[a]).map((a) => [a, ac[a]]);
   multiOpts.product = CONFIG.productMonths && state.products.size ? productCounts() : null;
   for (const k of CONFIG.internalFields) multiOpts[k] = byName(k);
   const nStale = live.filter(isStale).length, nClosed = live.filter(isClosed).length;
