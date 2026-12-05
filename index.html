@@ -61,17 +61,32 @@ svg.i { width: 20px; height: 20px; fill: currentColor; flex: none; }
   box-shadow: 0 1px 3px rgba(60,64,67,.3); display: inline-flex; align-items: center; gap: 6px; font-size: 13px; white-space: nowrap;
 }
 .chip:hover { background: var(--hover); }
-select.chip { max-width: 190px; text-overflow: ellipsis; overflow: hidden; }
+.chip.mchip { padding-right: 28px; background: #fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='%235f6368'%3E%3Cpath d='M7 10l5 5 5-5z'/%3E%3C/svg%3E") no-repeat right 6px center / 20px; }
+.chip.mchip .mtext { max-width: 170px; overflow: hidden; text-overflow: ellipsis; }
 /* 選択中：業態はその色、ほかは青で塗りつぶして ✓ を付ける */
 .chip[aria-pressed="true"] { background: var(--c, var(--blue)); color: #fff; box-shadow: 0 1px 4px rgba(60,64,67,.45); }
 .chip[aria-pressed="true"]:hover { filter: brightness(.95); }
 .chip[aria-pressed="true"] .dot { display: none; }
 button.chip[aria-pressed="true"]::before { content: "✓"; font-weight: 700; }
-select.chip[aria-pressed="true"] { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='%23ffffff'%3E%3Cpath d='M7 10l5 5 5-5z'/%3E%3C/svg%3E");
+.chip.mchip[aria-pressed="true"] { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='%23ffffff'%3E%3Cpath d='M7 10l5 5 5-5z'/%3E%3C/svg%3E");
   background-repeat: no-repeat; background-position: right 6px center; background-size: 20px; }   /* 上の background で位置・繰り返しが消えるので付け直す */
 .chip.clearall { border-color: #d93025; color: #d93025; font-weight: 500; }
 .chip.clearall:hover { background: #fce8e6; }
-select.chip option { background: #fff; color: var(--ink); }
+/* 複数選択のリスト（商品・エリア・配送コース・担当者）。スマホの横スクロールで切れないよう画面に固定して出す */
+.mpanel { position: fixed; z-index: 3000; width: min(320px, calc(100vw - 16px)); max-height: min(70vh, 520px); display: flex; flex-direction: column;
+  background: #fff; border-radius: 12px; box-shadow: 0 4px 16px rgba(60,64,67,.35); font-size: 14px; color: var(--ink); }
+.mpanel[hidden] { display: none; }
+.mpanel .mhead { display: flex; align-items: baseline; gap: 8px; padding: 12px 16px 6px; }
+.mpanel .mhead span { color: var(--sub); font-size: 12px; }
+.mpanel .msearch { margin: 4px 12px 6px; padding: 7px 10px; border: 1px solid var(--line); border-radius: 8px; font: inherit; }
+.mpanel .mlist { overflow-y: auto; padding: 2px 4px; flex: 1; min-height: 0; }
+.mpanel label { display: flex; align-items: center; gap: 10px; padding: 7px 12px; border-radius: 8px; cursor: pointer; }
+.mpanel label:hover { background: var(--hover); }
+.mpanel label span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.mpanel label small { color: var(--sub); white-space: nowrap; }
+.mpanel input[type=checkbox] { width: 18px; height: 18px; accent-color: var(--blue); flex: none; }
+.mpanel .mempty { padding: 10px 16px; color: var(--sub); }
+.mpanel .mfoot { display: flex; justify-content: space-between; gap: 8px; padding: 10px 12px; border-top: 1px solid var(--line); }
 .filterbar { display: flex; align-items: center; gap: 8px; padding: 8px 24px; background: var(--blue-soft); border-bottom: 1px solid var(--line); font-size: 13px; color: #174ea6; }
 .filterbar span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 .filterbar button { border: 0; background: none; color: var(--blue); font-weight: 500; white-space: nowrap; padding: 2px 0; }
@@ -91,7 +106,6 @@ select.chip option { background: #fff; color: var(--ink); }
 .adminbox .row2 { display: flex; gap: 8px; flex-wrap: wrap; }
 .btn.danger { background: var(--red); }
 .btn.ghost { background: #fff; color: var(--blue); border: 1px solid var(--line); }
-select.chip { appearance: none; padding-right: 28px; background: #fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='%235f6368'%3E%3Cpath d='M7 10l5 5 5-5z'/%3E%3C/svg%3E") no-repeat right 6px center / 20px; }
 
 /* ---- 左パネル ---- */
 #panel {
@@ -162,9 +176,10 @@ button.pname:hover { text-decoration: underline; }
 #prodname { font-weight: 500; color: #174ea6; overflow-wrap: anywhere; }
 .prodbar p { margin: 0; color: var(--sub); font-size: 12px; }
 .prodbar .row2 { display: flex; gap: 8px; flex-wrap: wrap; }
-.pline { display: flex; align-items: center; gap: 4px; margin-top: 2px; color: #174ea6; font-size: 13px; font-variant-numeric: tabular-nums; }
+.pline { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; margin-top: 2px; color: #174ea6; font-size: 13px; font-variant-numeric: tabular-nums; }
 .pline svg.i { width: 15px; height: 15px; }
 .pline .sep { margin: 0 4px; }
+.pline .pname { font-weight: 500; }   /* 商品を複数選んだときの商品名 */
 .pmeta { color: var(--sub); font-size: 12px; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .pmeta .sep { margin: 0 4px; }
 .noprod { margin: 0; padding: 8px 24px 14px; color: var(--sub); font-size: 13px; }
@@ -554,10 +569,10 @@ function highlight(s, on) {
 }
 
 /* ===================== 状態 ===================== */
-const state = { stores: [], published: [], q: "", type: null, area: "", course: "", rep: "", here: null, sel: null,
+const state = { stores: [], published: [], q: "", type: null, area: [], course: [], rep: [], here: null, sel: null,
   sales: [], products: new Map(), productRange: null, staleCutoff: "", coverageFull: false,
   view: "active",   // active：取引中 ／ stale：要確認だけ ／ closed：終了店舗だけ
-  product: "",      // 「商品」で絞り込み中の商品名
+  product: [],      // 「商品」で絞り込み中の商品名（複数選択。どれかを使っている店）
   pending: {} };
 const markers = new Map();
 let hereMarker = null;
@@ -969,20 +984,24 @@ function filtered() {
   const inView = (s) => state.view === "deleted" ? isDeleted(s) : isDeleted(s) ? false
     : state.view === "closed" ? isClosed(s) : !isClosed(s) && (state.view !== "stale" || isStale(s));
   let list = state.stores.filter((s) => inView(s) &&
-    (!state.type || s.type === state.type) && (!state.area || s.area === state.area) &&
-    (!state.course || s.course === state.course) && (!state.rep || s.rep === state.rep) &&
-    (!state.product || productOf(s, state.product)) &&
+    (!state.type || s.type === state.type) && inList(state.area, s.area) &&
+    inList(state.course, s.course) && inList(state.rep, s.rep) &&
+    (!state.product.length || selProducts(s).length) &&
     (!q || [s.name, s.address, s.type, s.area, s.recommend, s.tel, ...(state.products.get(s.code) || []).map((p) => p.name)]
       .join(" ").toLowerCase().includes(q)));
   if (state.here) list = list.map((s) => Object.assign(s, { km: distKm(state.here, s.pos) })).sort((a, b) => a.km - b.km);
-  else if (state.product) {   // 商品で絞り込み中は、最近その商品を出荷した店から並べる
-    const p = (s) => productOf(s, state.product);
-    list.sort((a, b) => p(b).last.localeCompare(p(a).last) || p(b).qty - p(a).qty);
+  else if (state.product.length) {   // 商品で絞り込み中は、選んだ商品を最近出荷した店から並べる
+    const last = (s) => selProducts(s).reduce((m, p) => p.last > m ? p.last : m, "");
+    const qty = (s) => selProducts(s).reduce((m, p) => m + p.qty, 0);
+    list.sort((a, b) => last(b).localeCompare(last(a)) || qty(b) - qty(a));
   }
   return list;
 }
 
 /* ===================== 商品から店舗を引く ===================== */
+const inList = (list, v) => !list.length || list.includes(v);
+// 店が使っている「選んだ商品」（商品で絞り込み中のとき）
+const selProducts = (s) => state.product.map((n) => productOf(s, n)).filter(Boolean);
 const productOf = (s, name) => (state.products.get(s.code) || []).find((p) => p.name === name);
 // 商品ごとの使用店舗数（終了店舗は数えない）。多い順
 function productCounts() {
@@ -994,7 +1013,7 @@ function productCounts() {
   return [...count].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
 }
 function selectProduct(name) {
-  state.product = name;
+  state.product = name ? [name] : [];
   renderChips(); showList(); applyFilter(true);
 }
 
@@ -1004,13 +1023,14 @@ function applyFilter(fit) {
   cluster.addLayers(list.map((s) => markers.get(s)));
   $("count").textContent = `${list.length} 件の${{ active: "店舗", stale: "要確認の店舗", closed: "終了店舗", deleted: "削除した店舗" }[state.view]}`;
   // 何で絞り込んでいるかを一目で分かるように帯で出す
-  const active = [{ stale: "要確認", closed: "終了店舗", deleted: "削除した店舗" }[state.view] || "", state.type, state.product && `商品「${state.product}」`,
-    state.area, state.course, state.rep, state.q && `検索「${state.q}」`].filter(Boolean);
+  const active = [{ stale: "要確認", closed: "終了店舗", deleted: "削除した店舗" }[state.view] || "", state.type, state.product.length && `商品「${state.product.join("／")}」`,
+    state.area.join("／"), state.course.join("／"), state.rep.join("／"), state.q && `検索「${state.q}」`].filter(Boolean);
   $("filterbar").hidden = !active.length;
   if ($("clearAll")) $("clearAll").hidden = !active.length;   // 上の絞り込みボタンの並びにも「すべて解除」
   $("filtertext").textContent = "絞り込み中：" + active.join("・");
-  $("prodbar").hidden = !state.product;
-  if (state.product) $("prodname").textContent = `「${state.product}」を使っている店舗 ${list.length} 件（数量は各店への出荷数）`;
+  $("prodbar").hidden = !state.product.length;
+  if (state.product.length) $("prodname").textContent = (state.product.length === 1 ? `「${state.product[0]}」を使っている店舗`
+    : `選んだ ${state.product.length} 商品のどれかを使っている店舗`) + ` ${list.length} 件（数量は各店への出荷数）`;
   $("list").innerHTML = list.length ? list.map((s, i) => `
     <li class="card${isClosed(s) ? " is-closed" : ""}" data-i="${i}">
       <div class="body">
@@ -1019,7 +1039,7 @@ function applyFilter(fit) {
         ${isClosed(s) ? `<div class="meta">${esc(closedText(s))}</div>` : ""}
         <div class="meta"><span style="color:${pinColor(s)}">●</span> ${esc(s.type || "店舗")}${s.area ? `<span class="sep">·</span>${esc(s.area)}` : ""}${s.km != null ? `<span class="sep">·</span><span class="dist">${distText(s.km)}</span>` : ""}</div>
         <div class="addr">${esc(s.address)}</div>
-        ${state.product && productOf(s, state.product) ? `<div class="pline">${icon("tag")}${productOf(s, state.product).manual ? "手動で追加" : productMeta(productOf(s, state.product))}</div>` : ""}
+        ${selProducts(s).map((p) => `<div class="pline">${icon("tag")}${state.product.length > 1 ? `<span class="pname">${esc(p.name)}</span>` : ""}${productMeta(p)}</div>`).join("")}
         ${CONFIG.internalFields.map((k) => s[k] ? `<div class="meta inline">${icon(INTERNAL[k].icon)}${esc(s[k])}</div>` : "").join("")}
         ${s.note ? `<div class="closed">${esc(s.note)}</div>` : ""}
       </div>
@@ -1043,8 +1063,12 @@ function renderChips() {
   const types = [...new Set(live.map((s) => s.type).filter(Boolean))];
   const areaCount = {}; live.forEach((s) => s.area && (areaCount[s.area] = (areaCount[s.area] || 0) + 1));
   const areas = Object.keys(areaCount).sort((a, b) => areaCount[b] - areaCount[a]);
-  const sel = (id, label, values) => `<select class="chip" id="${id}" aria-label="${label}"><option value="">${label}</option>${values.map((v) => `<option>${esc(v)}</option>`).join("")}</select>`;
-  const uniq = (k) => [...new Set(live.map((s) => s[k]).filter(Boolean))].sort();
+  // 選べる項目と店舗数（取引中の店で数える）
+  const counts = (k) => { const c = {}; live.filter((s) => !isClosed(s)).forEach((s) => s[k] && (c[s[k]] = (c[s[k]] || 0) + 1)); return c; };
+  const byName = (k) => { const c = counts(k); return [...new Set(live.map((s) => s[k]).filter(Boolean))].sort().map((v) => [v, c[v] || 0]); };
+  multiOpts.area = areas.map((a) => [a, counts("area")[a] || 0]);
+  multiOpts.product = CONFIG.productMonths && state.products.size ? productCounts() : null;
+  for (const k of CONFIG.internalFields) multiOpts[k] = byName(k);
   const nStale = live.filter(isStale).length, nClosed = live.filter(isClosed).length;
   if (state.view === "deleted") state.view = "active";   // 削除した店舗の絞り込みは出さない（地図・一覧からは消えたまま）
   const viewChip = (v, label, n, cls) => `<button type="button" class="chip ${cls}" data-view="${v}" aria-pressed="${state.view === v}">${label} ${n}</button>`;
@@ -1052,11 +1076,7 @@ function renderChips() {
     (nStale || state.view === "stale" ? viewChip("stale", `${icon("info")}要確認（${CONFIG.staleMonths}ヶ月以上出荷なし）`, nStale, "warn") : "") +
     (nClosed || state.view === "closed" ? viewChip("closed", "終了店舗", nClosed, "gray") : "") +
     types.map((t) => `<button type="button" class="chip" data-type="${esc(t)}" aria-pressed="${state.type === t}" style="--c:${colorOf(t)}"><span class="dot" style="background:${colorOf(t)}"></span>${esc(t)}</button>`).join("") +
-    (CONFIG.productMonths && state.products.size
-      ? `<select class="chip" id="f-product" aria-label="商品で絞り込み" aria-pressed="${!!state.product}"><option value="">商品</option>${
-          productCounts().map(([n, c]) => `<option value="${esc(n)}">${esc(n)}（${c}店）</option>`).join("")}</select>` : "") +
-    sel("f-area", "エリア", areas) +
-    CONFIG.internalFields.map((k) => sel(`f-${k}`, INTERNAL[k].label, uniq(k))).join("");
+    ["product", "area", ...CONFIG.internalFields].filter((k) => multiOpts[k]).map(multiChip).join("");
   $("clearAll").onclick = clearAllFilters;
   $("clearAll").hidden = !$("filterbar") || $("filterbar").hidden;
   $("chips").querySelectorAll("[data-view]").forEach((b) => b.onclick = () => {
@@ -1068,13 +1088,58 @@ function renderChips() {
     $("chips").querySelectorAll("[data-type]").forEach((x) => x.setAttribute("aria-pressed", state.type === x.dataset.type));
     showList(); applyFilter(true);
   });
-  for (const [id, key] of [["f-product", "product"], ["f-area", "area"], ["f-course", "course"], ["f-rep", "rep"]]) {
-    const el = $(id); if (!el) continue;
-    el.value = state[key] || "";
-    el.setAttribute("aria-pressed", !!el.value);
-    el.onchange = () => { state[key] = el.value; el.setAttribute("aria-pressed", !!el.value); showList(); applyFilter(true); };
-  }
+  $("chips").querySelectorAll("[data-multi]").forEach((b) => b.onclick = (e) => { e.stopPropagation(); openMulti(b); });
 }
+
+/* ---- 複数選択の絞り込み（商品・エリア・配送コース・担当者）：ボタンを押すとチェックのリストが開く ---- */
+const MULTI_LABEL = { product: "商品", area: "エリア", course: "配送コース", rep: "担当者" };
+const multiOpts = {};   // 項目 → [[値, 店舗数], ...]
+function multiText(key) {
+  const v = state[key];
+  return v.length === 1 ? v[0] : v.length ? `${MULTI_LABEL[key]}（${v.length}）` : MULTI_LABEL[key];
+}
+const multiChip = (key) => `<button type="button" class="chip mchip" data-multi="${key}" aria-haspopup="true" aria-pressed="${!!state[key].length}"
+  title="${esc(state[key].join("、"))}"><span class="mtext">${esc(multiText(key))}</span></button>`;
+function refreshMultiChip(key) {
+  const b = $("chips").querySelector(`[data-multi="${key}"]`); if (!b) return;
+  b.setAttribute("aria-pressed", !!state[key].length); b.title = state[key].join("、");
+  b.querySelector(".mtext").textContent = multiText(key);
+}
+function closeMulti() { const p = $("mpanel"); if (p) { p.hidden = true; p.dataset.key = ""; } }
+function openMulti(btn) {
+  const key = btn.dataset.multi, p = $("mpanel");
+  if (!p.hidden && p.dataset.key === key) return closeMulti();   // もう一度押すと閉じる
+  p.dataset.key = key;
+  const opts = multiOpts[key] || [];
+  // 選んだのに今は無い項目（店の削除などで）も、外せるように一覧に残す
+  const all = [...state[key].filter((v) => !opts.some(([o]) => o === v)).map((v) => [v, 0]), ...opts];
+  p.innerHTML = `<div class="mhead"><b>${MULTI_LABEL[key]}</b><span>複数選べます（どれかに当てはまる店）</span></div>` +
+    (all.length > 10 ? `<input type="search" class="msearch" placeholder="${MULTI_LABEL[key]}の名前で探す">` : "") +
+    `<div class="mlist">${all.map(([v, c]) => `<label><input type="checkbox" value="${esc(v)}"${state[key].includes(v) ? " checked" : ""}><span>${esc(v)}</span>${c ? `<small>${c}店</small>` : ""}</label>`).join("")
+      || '<p class="mempty">選べる項目がありません</p>'}</div>` +
+    `<div class="mfoot"><button type="button" class="btn ghost" data-mclear>選択をクリア</button><button type="button" class="btn" data-mclose>閉じる</button></div>`;
+  const apply = () => { refreshMultiChip(key); showList(); applyFilter(true); };
+  p.querySelectorAll("input[type=checkbox]").forEach((cb) => cb.onchange = () => {
+    state[key] = cb.checked ? [...state[key], cb.value] : state[key].filter((v) => v !== cb.value);
+    apply();
+  });
+  const q = p.querySelector(".msearch");
+  if (q) q.oninput = () => { const w = q.value.trim().toLowerCase();
+    p.querySelectorAll(".mlist label").forEach((l) => l.hidden = !!w && !l.textContent.toLowerCase().includes(w)); };
+  p.querySelector("[data-mclear]").onclick = () => { state[key] = []; p.querySelectorAll("input[type=checkbox]").forEach((cb) => cb.checked = false); apply(); };
+  p.querySelector("[data-mclose]").onclick = closeMulti;
+  // ボタンのすぐ下に出す（画面からはみ出さない位置に）
+  p.hidden = false;
+  const r = btn.getBoundingClientRect(), w = p.offsetWidth;
+  p.style.left = Math.max(8, Math.min(r.left, innerWidth - w - 8)) + "px";
+  p.style.top = Math.min(r.bottom + 6, innerHeight - p.offsetHeight - 8) + "px";
+  if (q && innerWidth > 760) q.focus();
+}
+// リストの外を押す・Esc・画面の大きさが変わる・絞り込みボタンの列を横にスクロールすると閉じる
+document.addEventListener("click", (e) => { const p = $("mpanel"); if (p && !p.hidden && !p.contains(e.target)) closeMulti(); });
+document.addEventListener("keydown", (e) => { if (e.key === "Escape") closeMulti(); });
+addEventListener("resize", closeMulti);
+$("chips").addEventListener("scroll", closeMulti);
 
 /* ===================== 詳細 ===================== */
 function openDetail(s, move = true) {
@@ -1156,7 +1221,8 @@ $("handle").onclick = () => {
 $("nearby").onclick = locate;
 // 絞り込み（業態・商品・エリア・配送コース・担当者・要確認などの表示・検索）を一度に全部外す
 function clearAllFilters() {
-  Object.assign(state, { view: "active", type: null, product: "", area: "", course: "", rep: "", q: "" });
+  Object.assign(state, { view: "active", type: null, product: [], area: [], course: [], rep: [], q: "" });
+  closeMulti();
   $("q").value = ""; $("clearq").hidden = true;
   renderChips(); showList(); applyFilter(true);
 }
@@ -1650,5 +1716,6 @@ async function start() {
 start();   // 地図の閲覧に合言葉は不要
 syncAdmin();
 </script>
+<div class="mpanel" id="mpanel" hidden></div>
 </body>
 </html>
