@@ -322,10 +322,8 @@ body:not(.collapsed) .leaflet-bottom.leaflet-left { left: var(--panel-w); }
     <div class="prodbar" id="prodbar" hidden>
       <div id="prodname"></div>
       <div class="row2">
-        <button type="button" class="btn" id="copyContacts"><svg class="i" viewBox="0 0 24 24"><path d="M16 1H4c-1.1 0-2 .9-2 2v14h2V3h12V1zm3 4H8c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h11c1.1 0 2-.9 2-2V7c0-1.1-.9-2-2-2zm0 16H8V7h11v14z"/></svg>連絡先をコピー</button>
         <button type="button" class="btn ghost" id="clearProduct">絞り込みを解除</button>
       </div>
-      <p>店名・電話番号・住所などをタブ区切りでコピーします。Excel やメールにそのまま貼り付けられます。</p>
     </div>
     <ul id="list"></ul>
   </div>
@@ -992,18 +990,6 @@ function selectProduct(name) {
   state.product = name;
   renderChips(); showList(); applyFilter(true);
 }
-// 連絡先リスト：Excel やメールにそのまま貼れるタブ区切り
-async function copyContacts() {
-  const list = filtered();
-  const course = CONFIG.internalFields.includes("course");
-  const cell = (v) => String(v ?? "").replace(/[\t\r\n]+/g, " ");
-  const rows = [["店名", "電話番号", "住所", ...(course ? ["配送コース"] : []), "最終出荷日", "数量"],
-    ...list.map((s) => { const p = productOf(s, state.product);
-      return [s.name, s.tel, s.address, ...(course ? [s.course] : []), p.manual ? "手動で追加" : fullDate(p.last), p.manual ? "" : p.qty]; })];
-  const text = `${state.product} を使っている店舗（${list.length} 店）\n` + rows.map((r) => r.map(cell).join("\t")).join("\n");
-  try { await navigator.clipboard.writeText(text); toast(`${list.length} 店舗の連絡先をコピーしました`); }
-  catch { toast("コピーできませんでした。ブラウザの設定を確認してください"); }
-}
 
 function applyFilter(fit) {
   const list = filtered();
@@ -1017,7 +1003,6 @@ function applyFilter(fit) {
   $("filtertext").textContent = "絞り込み中：" + active.join("・");
   $("prodbar").hidden = !state.product;
   if (state.product) $("prodname").textContent = `「${state.product}」を使っている店舗 ${list.length} 件`;
-  $("copyContacts").disabled = !list.length;
   $("list").innerHTML = list.length ? list.map((s, i) => `
     <li class="card${isClosed(s) ? " is-closed" : ""}" data-i="${i}">
       <div class="body">
@@ -1159,7 +1144,6 @@ $("handle").onclick = () => {
   if (b.contains("collapsed")) b.remove("collapsed"); else if (b.contains("expanded")) b.replace("expanded", "collapsed"); else b.add("expanded");
 };
 $("nearby").onclick = locate;
-$("copyContacts").onclick = copyContacts;
 $("clearFilters").onclick = () => {
   Object.assign(state, { view: "active", type: null, product: "", area: "", course: "", rep: "", q: "" });
   $("q").value = ""; $("clearq").hidden = true;
