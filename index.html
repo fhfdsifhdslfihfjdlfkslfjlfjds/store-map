@@ -362,14 +362,16 @@ const CONFIG = {
   excludeTypes: ["本部(請求先)", "催事", "業者", ""],
   // 業態ごとのピンの色
   typeColors: {
-    "ラーメン店(自社のみ)": "#ea4335",
-    "ラーメン店(他社併用)": "#f57c00",
+    "ラーメン店": "#ea4335",
     "食堂/居酒屋": "#1e8e3e",
     // 地図で手動登録する得意先以外の地点
     "自社拠点": "#3949ab",
     "その他": "#795548",
   },
   defaultColor: "#7b1fa2",
+  // 地図ではまとめて1つの業態として扱う分類（得意先マスタの分類 → 地図の業態）。
+  // 自社のみ／他社併用は、知らない間に他社の麺も使うようになり管理しきれないので区別しない
+  typeMerge: [[/^ラーメン店/, "ラーメン店"]],
 };
 
 // GAS API の URL（deploy.bat が自動で書き込む。空のときは data フォルダの CSV で動く確認用表示）
@@ -529,6 +531,7 @@ map.addLayer(cluster);
 const syncZoomClass = () => map.getContainer().classList.toggle("map-far", map.getZoom() < 14);
 map.on("zoomend", syncZoomClass); syncZoomClass();
 
+const mergeType = (t) => { for (const [re, to] of CONFIG.typeMerge) if (re.test(t)) return to; return t; };
 const colorOf = (type) => CONFIG.typeColors[type] || CONFIG.defaultColor;
 const CLOSED_COLOR = "#9aa0a6";
 const pinColor = (s) => isClosed(s) ? CLOSED_COLOR : colorOf(s.type);
@@ -626,7 +629,7 @@ function masterSkipReason(o) {
 }
 function fromMaster(o) {
   if (masterSkipReason(o)) return null;
-  const type = clean(o["得意先分類2名"]);
+  const type = mergeType(clean(o["得意先分類2名"]));
   const closed = MASTER_CLOSED.test(o["得意先略称"] + o["得意先名1"] + o["得意先名2"]);
   const n1 = clean(o["得意先名1"]).replace(/※終.*$/, "").trim(), n2 = clean(o["得意先名2"]).replace(/※終.*$/, "").trim();
   const name = CORP.test(n1) && n2 ? n2 : n1;
@@ -648,7 +651,7 @@ function fromPublished(o, header) {
   if (!name) return null;
   const lat = parseFloat(toHalf(get("lat"))), lng = parseFloat(toHalf(get("lng")));
   return {
-    code: get("code"), name, type: get("type"), area: get("area"), address: get("address"), geoAddress: geoKey(get("address").split(" ")[0]),
+    code: get("code"), name, type: mergeType(get("type")), area: get("area"), address: get("address"), geoAddress: geoKey(get("address").split(" ")[0]),
     tel: get("tel"), hours: get("hours"), holiday: get("holiday"), recommend: get("recommend"), url: safeUrl(get("url")), note: get("note"),
     course: get("course"), rep: get("rep"),
     status: get("status") === CLOSED ? CLOSED : "", closedDate: toIsoDate(get("closedDate")), lastShip: toIsoDate(get("lastShip")),
