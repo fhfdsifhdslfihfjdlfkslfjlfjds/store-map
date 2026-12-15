@@ -455,6 +455,7 @@ function simplifyStyle(st) {
     if (DROP_LAYERS.includes(sl)) return false;
     if (sl === "AdmBdry" && !l.id.includes("都府県界")) return false;         // 市区町村界などの細かい境界
     if (sl === "Anno" && l.id.includes("道路番号")) return false;               // 道路番号
+    if (sl === "Anno" && l.layout?.["icon-image"] && !l.layout?.["text-field"]) return false;   // 寺（卍）・学校（文）・神社などの地図記号
     if (sl === "RailCL" && /ククリ|旗竿/.test(l.id)) return false;            // 鉄道の白黒の縁取り
     return true;
   });
@@ -466,14 +467,14 @@ function simplifyStyle(st) {
       if (l.maxzoom === 17) delete l.maxzoom;
       if (Array.isArray(l.filter) && l.filter[0] === "step" && JSON.stringify(l.filter[1]) === '["zoom"]') l.filter = l.filter[2];
     }
-    // 拡大したとき（ズーム15以上）は Google マップのように建物と、寺・学校・病院・郵便局などの記号を出す
+    // 拡大したとき（ズーム15以上）は Google マップのように建物を出す
     if (sl === "BldA") {
       l.minzoom = 15;
       if (l.type === "fill") { p["fill-color"] = "#e8e9ed"; p["fill-opacity"] = ["interpolate", ["linear"], ["zoom"], 15, 0, 16, 1]; }
       else { p["line-color"] = "#d4d6db"; p["line-width"] = 0.8; p["line-opacity"] = ["interpolate", ["linear"], ["zoom"], 15, 0, 16, 1]; }
       continue;
     }
-    if (sl === "Anno" && l.layout?.["icon-image"]) l.minzoom = Math.max(l.minzoom || 0, 15);
+    if (sl === "Anno" && l.layout?.["icon-image"]) delete l.layout["icon-image"];   // 記号と文字が一緒の注記は、文字だけ残す
     if (l.type === "background") p["background-color"] = ["step", ["zoom"], LAND, 4, WATER, 8, LAND];
     else if (sl === "AdmArea") p["fill-color"] = LAND;
     else if (sl === "WA") p["fill-color"] = WATER;
