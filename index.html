@@ -302,7 +302,7 @@ body:not(.collapsed) .leaflet-bottom.leaflet-left { left: var(--panel-w); }
 <div id="map" role="region" aria-label="地図"></div>
 
 <div id="searchbox">
-  <input id="q" type="search" placeholder="店舗・商品を検索" aria-label="店舗名・住所・商品名で検索" autocomplete="off">
+  <input id="q" type="search" placeholder="店舗・商品・得意先コードで検索" aria-label="店舗名・住所・商品名・得意先コードで検索" autocomplete="off">
   <button class="iconbtn" id="clearq" type="button" aria-label="検索をクリア" hidden><svg class="i" viewBox="0 0 24 24"><path d="M19 6.41L17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg></button>
   <button class="iconbtn" id="searchbtn" type="button" aria-label="検索" style="color:var(--blue)"><svg class="i" viewBox="0 0 24 24"><path d="M15.5 14h-.79l-.28-.27A6.471 6.471 0 0 0 16 9.5 6.5 6.5 0 1 0 9.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14z"/></svg></button>
 </div>
@@ -980,15 +980,19 @@ function setStores(stores) {
 }
 
 function filtered() {
-  const q = state.q.toLowerCase();
+  const q = toHalf(state.q).toLowerCase();   // 全角の数字（得意先コードなど）でも探せるように
   const inView = (s) => state.view === "deleted" ? isDeleted(s) : isDeleted(s) ? false
     : state.view === "closed" ? isClosed(s) : !isClosed(s) && (state.view !== "stale" || isStale(s));
+  // 数字だけなら得意先コードとして探す（「5051」でも「00005051」でも同じ店）。一致する店が無ければ住所などからも探す
+  const sameCode = (s) => /^\d+$/.test(s.code) && +s.code === +q;
+  const byCode = /^\d+$/.test(q) && state.stores.some((s) => inView(s) && sameCode(s));
+  const matchQ = (s) => !q || (byCode ? sameCode(s) : [s.name, s.code, s.address, s.type, s.area, s.recommend, s.tel, ...(state.products.get(s.code) || []).map((p) => p.name)]
+    .join(" ").toLowerCase().includes(q));
   let list = state.stores.filter((s) => inView(s) &&
     (!state.type || s.type === state.type) && inList(state.area, s.area) &&
     inList(state.course, s.course) && inList(state.rep, s.rep) &&
     (!state.product.length || selProducts(s).length) &&
-    (!q || [s.name, s.address, s.type, s.area, s.recommend, s.tel, ...(state.products.get(s.code) || []).map((p) => p.name)]
-      .join(" ").toLowerCase().includes(q)));
+    matchQ(s));
   if (state.here) list = list.map((s) => Object.assign(s, { km: distKm(state.here, s.pos) })).sort((a, b) => a.km - b.km);
   else if (state.product.length) {   // 商品で絞り込み中は、選んだ商品を最近出荷した店から並べる
     const last = (s) => selProducts(s).reduce((m, p) => p.last > m ? p.last : m, "");
