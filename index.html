@@ -181,6 +181,13 @@ button.pname:hover { text-decoration: underline; }
 .pline { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; margin-top: 2px; color: #174ea6; font-size: 13px; font-variant-numeric: tabular-nums; }
 .pline svg.i { width: 15px; height: 15px; }
 .pline .sep { margin: 0 4px; }
+.loglist { padding: 8px 24px 24px; font-size: 13px; }
+.loglist ul { list-style: none; margin: 8px 0 0; padding: 0; }
+.loglist li { padding: 10px 0; border-bottom: 1px solid var(--line); }
+.loglist .logtop { display: flex; justify-content: space-between; gap: 8px; }
+.loglist .logtop span { color: var(--sub); white-space: nowrap; }
+.loglist .logfile { color: var(--sub); overflow-wrap: anywhere; margin-top: 2px; }
+.loglist .logdetail { margin-top: 4px; overflow-wrap: anywhere; }
 .pline .pname { font-weight: 500; }   /* 商品を複数選んだときの商品名 */
 .pmeta { color: var(--sub); font-size: 12px; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .pmeta .sep { margin: 0 4px; }
@@ -333,6 +340,7 @@ body:not(.collapsed) .leaflet-bottom.leaflet-left { left: var(--panel-w); }
         <div id="adminmsg"></div>
         <button class="btn" id="save" type="button" disabled><svg class="i" viewBox="0 0 24 24"><path d="M19 9h-4V3H9v6H5l7 7 7-7zM5 18v2h14v-2H5z"/></svg><span id="savename">保存</span></button>
         <p>取り込んだ内容を地図で確認してから保存してください。保存すると全員の地図に反映されます。</p>
+        <button type="button" class="btn ghost" id="importLog">取り込み履歴を見る</button>
         <p><a id="dblink" href="#" target="_blank" rel="noopener" hidden>データのスプレッドシートを開く</a></p>
       </div>
     </section>
@@ -1047,6 +1055,7 @@ function applyFilter(fit) {
         <div class="meta"><span style="color:${pinColor(s)}">●</span> ${esc(s.type || "店舗")}${s.area ? `<span class="sep">·</span>${esc(s.area)}` : ""}${s.km != null ? `<span class="sep">·</span><span class="dist">${distText(s.km)}</span>` : ""}</div>
         <div class="addr">${esc(s.address)}</div>
         ${selProducts(s).map((p) => `<div class="pline">${icon("tag")}${state.product.length > 1 ? `<span class="pname">${esc(p.name)}</span>` : ""}${productMeta(p)}</div>`).join("")}
+        ${s.code && !/^M[0-9A-Z]+$/.test(s.code) ? `<div class="meta inline">${icon("tag")}得意先コード ${esc(s.code)}</div>` : ""}
         ${CONFIG.internalFields.map((k) => s[k] ? `<div class="meta inline">${icon(INTERNAL[k].icon)}${esc(s[k])}</div>` : "").join("")}
         ${s.note ? `<div class="closed">${esc(s.note)}</div>` : ""}
       </div>
@@ -1330,6 +1339,11 @@ async function importFile(file) {
       diffHtml(diff) +
       (notShown.length ? `<details class="diff skipped"${notShown.length <= 30 ? " open" : ""}><summary>取り込まなかった得意先（地図に出ません） <b>${notShown.length}</b> 件</summary><ul>` +
         notShown.map((x) => `<li>${esc(x.name)}<span class="dmeta">${esc(x.code)}／${esc(x.why)}</span></li>`).join("") + `</ul></details>` : "");
+    const addedOpen = diff.added.filter((s) => !isClosed(s)).length;
+    noteImport(isMaster ? "得意先マスタ" : "店舗データ", file.name, [`取引中 ${imported - nClosed - nDeleted} 店舗・終了 ${nClosed} 店舗`,
+      addedOpen && `新規 ${addedOpen}`, diff.closedNow.length && `新たに終了 ${diff.closedNow.length}`, diff.reopened.length && `取引再開 ${diff.reopened.length}`,
+      diff.moved.length && `住所変更 ${diff.moved.length}`, diff.changed.length && `店名・電話など変更 ${diff.changed.length}`,
+      diff.removed.length && `マスタから消えた ${diff.removed.length}`, notShown.length && `取り込まなかった ${notShown.length}`].filter(Boolean).join("／"));
   } catch (e) {
     prog.hidden = true;
     msg.innerHTML = `<span class="err">読み込めませんでした。${esc(e.message)}</span>`;
@@ -1412,6 +1426,35 @@ function importSales(file, header, objs, preamble) {
   const { from, to } = state.productRange;
   msg.innerHTML = `「${esc(file.name)}」の ${shortDate(add.from)}〜${shortDate(add.to)} 出荷分（${shops.length} 店舗）を取り込みました。` +
     `<br>地図には ${shortDate(from)}〜${shortDate(to)} に出荷した商品を表示しています（この画面だけの確認表示です）。` + notes;
+  noteImport("売上明細", file.name, [`${fullDate(add.from)}〜${fullDate(add.to)} 出荷分・${shops.length} 店舗`,
+    add.samples && `売上単価0（サンプル）除外 ${add.samples} 行`, unregistered.length && `登録のない得意先 ${unregistered.length} 件は取り込まず`].filter(Boolean).join("／"));
+}
+
+/* ---- 取り込み履歴：得意先マスタ・売上明細を取り込んで「保存」したときに、サーバーの「取り込み履歴」シートへ残す ---- */
+let pendingImports = [];   // 保存待ちの取り込み（同じ種類を取り込み直したら新しい方だけ）
+function noteImport(kind, file, detail) {
+  pendingImports = pendingImports.filter((x) => x.kind !== kind).concat({ kind, file, detail });
+}
+async function saveImportLog() {
+  const list = pendingImports; pendingImports = [];
+  for (const e of list) { try { await call("addImportLog", e); } catch (err) { console.warn("取り込み履歴を残せませんでした", err); } }
+}
+async function openImportLog() {
+  removeFormMarker();
+  if (state.sel) highlight(state.sel, false);
+  state.sel = null;
+  const v = $("detailview");
+  v.innerHTML = `<div class="dhead"><button class="iconbtn" id="logBack" type="button" aria-label="戻る">${icon("back")}</button><b>取り込み履歴</b></div>
+    <div class="loglist" id="loglist"><p class="dmeta">読み込み中…</p></div>`;
+  $("listview").hidden = true; v.hidden = false; v.scrollTop = 0;
+  document.body.classList.remove("collapsed");
+  $("logBack").onclick = showList;
+  try {
+    const rows = await call("getImportLog");
+    $("loglist").innerHTML = rows.length ? `<p class="dmeta">得意先マスタ・売上明細を取り込んで保存した記録です（新しい順）。</p><ul>` + rows.map(([when, kind, file, detail]) =>
+      `<li><div class="logtop"><b>${esc(kind)}</b><span>${esc(when)}</span></div><div class="logfile">${esc(file)}</div><div class="logdetail">${esc(detail)}</div></li>`).join("") + "</ul>"
+      : `<p>まだ記録がありません。得意先マスタや売上明細を取り込んで保存すると、ここに残ります。</p>`;
+  } catch (e) { $("loglist").innerHTML = `<p class="err">読み込めませんでした：${esc(e.message)}</p>`; }
 }
 
 /* 取り込んだ内容は、確認してから「保存」で反映する */
@@ -1455,6 +1498,7 @@ async function savePending() {
       delete state.pending[k];
     }
     $("savename").textContent = "保存済み";
+    await saveImportLog();
     if (kinds.includes("stores")) setTimeout(autoRefine, 0);   // 得意先マスタを取り込んで保存したら、新しい店の位置も Google で直す
     $("unsaved").hidden = true;
     toast("保存しました。全員の地図に反映されます");
@@ -1635,6 +1679,7 @@ function openPlaceForm(s) {
   $("pf-name").focus();
 }
 $("addPlace").onclick = () => openPlaceForm(null);
+$("importLog").onclick = openImportLog;
 $("refineGeo").onclick = () => { geoStopped = false; refinePositions(); };
 $("drop").onclick = () => $("file").click();
 $("drop").onkeydown = (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); $("file").click(); } };
